@@ -1,205 +1,525 @@
-import flet as ft, flet.canvas as cv, json, os, calendar, asyncio, random, math
-from datetime import datetime
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1A237E">
+<title>Calendario & Obiettivi 2D</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow-x: hidden; font-family: 'Segoe UI', system-ui, sans-serif; }
+  #sfondo { position: fixed; inset: 0; z-index: 0; transition: background 0.6s ease; }
+  #tela { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #corpo { position: relative; z-index: 1; max-width: 720px; margin: 0 auto; padding: 14px 12px 32px; display: flex; flex-direction: column; gap: 10px; }
+  .header { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+  #tit-tema { font-size: 19px; font-weight: bold; }
+  .anno-row { display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .btn-nav { background: rgba(255,255,255,0.15); border: none; border-radius: 50%; width: 38px; height: 38px; font-size: 20px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .btn-nav:active { transform: scale(0.92); }
+  #tit-anno { font-size: 24px; font-weight: bold; min-width: 70px; }
+  #barra-mesi { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+  .btn-mese { padding: 5px 8px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; transition: transform 0.1s; }
+  .btn-mese:active { transform: scale(0.95); }
+  .giorni-header { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; text-align: center; margin-bottom: 5px; font-size: 12px; font-weight: bold; }
+  #griglia { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .cella-vuota { height: 62px; border-radius: 8px; background: rgba(255, 255, 255, 0.30); }
+  .cella-giorno { height: 62px; border-radius: 8px; padding: 3px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; user-select: none; overflow: hidden; }
+  .cella-giorno:active { transform: scale(0.95); }
+  .ora-live { font-size: 10px; font-weight: bold; letter-spacing: 0 !important; }
+  .badge-ob { font-size: 10px; letter-spacing: 0 !important; }
+  #pannello { border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; backdrop-filter: blur(6px); }
+  .pannello-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  #tit-sel { font-size: 15px; font-weight: bold; flex: 1; min-width: 180px; }
+  #liv-dd { padding: 7px 10px; border-radius: 8px; font-size: 14px; font-weight: 600; background: #FFFFFF; border: 1px solid #BDBDBD; outline: none; }
+  .input-row { display: flex; align-items: center; gap: 8px; }
+  #campo-ob { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid #BDBDBD; background: #FFFFFF; font-size: 15px; outline: none; }
+  #btn-add { width: 40px; height: 40px; border-radius: 50%; border: none; color: #FFFFFF; font-size: 24px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  #btn-add:active { transform: scale(0.92); }
+  #div-ob { height: 1px; width: 100%; opacity: 0.5; }
+  #lista-ob { display: flex; flex-direction: column; gap: 8px; }
+  .item-ob { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.75); padding: 8px 10px; border-radius: 8px; }
+  .item-ob input[type="checkbox"] { width: 20px; height: 20px; cursor: pointer; flex-shrink: 0; }
+  .item-ob span { flex: 1; font-size: 15px; word-break: break-word; color: #212121; }
+  .item-ob.fatto span { text-decoration: line-through; opacity: 0.6; }
+  .btn-del { background: none; border: none; color: #EF5350; font-size: 18px; cursor: pointer; padding: 4px 6px; }
+  .vuoto-msg { font-size: 13px; opacity: 0.7; text-align: center; padding: 8px 0; color: #333; }
+</style>
+</head>
+<body>
 
-CARTELLA_APP = os.path.dirname(os.path.abspath(__file__))
-FILE_SALVATAGGIO = os.path.join(CARTELLA_APP, "obiettivi_calendario.json")
-GIORNI_BREVI = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"]
-GIORNI_ESTESI = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"]
-MESI_ANNO = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"]
+<div id="sfondo"><canvas id="tela"></canvas></div>
 
-def ottieni_tema(m, g=15):
-    if m == 12 or (m == 1 and g <= 6):
-        return {"id": "natale", "nome": "❄️ Atmosfera Natalizia & Feste", "grad": ["#0D1B2A", "#1B263B", "#415A77"], "card": "#E6FFFFFF", "acc": "#B71C1C", "oggi": "#FFCDD2", "bordo": "#E57373", "tcol": "#FFFFFF", "font": "Georgia", "cors": True, "sp": 2.0, "ns": 16, "omb": "#60000000", "mai": False}
-    if m in (3, 4):
-        return {"id": "primavera", "nome": "🌷 Primavera & Pasqua", "grad": ["#81D4FA", "#B3E5FC", "#E8F5E9"], "card": "#E6FFFFFF", "acc": "#2E7D32", "oggi": "#DCEDC8", "bordo": "#81C784", "tcol": "#1B5E20", "font": "Trebuchet MS", "cors": False, "sp": 1.2, "ns": 15, "omb": "#302E7D32", "mai": False}
-    if m in (6, 7, 8):
-        return {"id": "estate", "nome": "☀️ Estate & Vacanze", "grad": ["#29B6F6", "#81D4FA", "#FFF59D"], "card": "#E6FFFFFF", "acc": "#E65100", "oggi": "#FFF9C4", "bordo": "#FFB74D", "tcol": "#BF360C", "font": "Arial Black", "cors": False, "sp": 1.5, "ns": 16, "omb": "#45EF6C00", "mai": True}
-    if m in (10, 11):
-        return {"id": "autunno", "nome": "🎃 Autunno & Halloween", "grad": ["#2C1654", "#6A1B9A", "#E65100"], "card": "#E6FFFFFF", "acc": "#D84315", "oggi": "#FFE0B2", "bordo": "#FF8A65", "tcol": "#FFE082", "font": "Courier New", "cors": False, "sp": 2.5, "ns": 16, "omb": "#60000000", "mai": True}
-    return {"id": "std", "nome": "📅 Pianificazione Annuale", "grad": ["#1A237E", "#283593", "#3949AB"], "card": "#E6FFFFFF", "acc": "#1565C0", "oggi": "#BBDEFB", "bordo": "#64B5F6", "tcol": "#FFFFFF", "font": "Segoe UI", "cors": False, "sp": 0.5, "ns": 14, "omb": "#40000000", "mai": False}
+<div id="corpo">
+  <div class="header">
+    <div id="tit-tema"></div>
+    <div class="anno-row">
+      <button class="btn-nav" id="btn-sx" aria-label="Anno precedente">&#9664;</button>
+      <div id="tit-anno"></div>
+      <button class="btn-nav" id="btn-dx" aria-label="Anno successivo">&#9654;</button>
+    </div>
+    <div id="barra-mesi"></div>
+  </div>
 
-def stile(tm, sz, bold=True, col=None, omb=False):
-    return ft.TextStyle(font_family=tm["font"], size=sz, weight=ft.FontWeight.BOLD if bold else ft.FontWeight.NORMAL, italic=tm["cors"], letter_spacing=tm["sp"], color=col or tm["acc"], shadow=ft.BoxShadow(blur_radius=4, color=tm["omb"], offset=ft.Offset(1, 1)) if omb else None)
-def albero_2d(forme, x, y, s):
-    forme.append(cv.Rect(x - 6*s, y, 12*s, 18*s, paint=ft.Paint(color="#5D4037")))
-    for i in range(3):
-        w, h, ty = (45 - i*10)*s, 30*s, y - (i + 1)*20*s
-        forme.append(cv.Path([cv.Path.MoveTo(x, ty - h), cv.Path.LineTo(x - w, ty), cv.Path.LineTo(x + w, ty), cv.Path.Close()], paint=ft.Paint(color="#1B5E20" if i % 2 == 0 else "#2E7D32")))
+  <div>
+    <div class="giorni-header" id="giorni-header"></div>
+    <div id="griglia"></div>
+  </div>
 
-def scena_2d(tid, w, h, tk, part, nuv):
-    f = []
-    if tid == "natale":
-        f.extend([cv.Circle(w*0.82, h*0.16, 42, paint=ft.Paint(color="#FFF9C4")), cv.Circle(w*0.82, h*0.16, 56, paint=ft.Paint(color="#25FFF9C4")), cv.Oval(-100, h-140, w*0.7, 240, paint=ft.Paint(color="#ECEFF1")), cv.Oval(w*0.4, h-160, w*0.75, 260, paint=ft.Paint(color="#FFFFFF"))])
-        albero_2d(f, w*0.15, h-110, 1.2); albero_2d(f, w*0.85, h-125, 1.5)
-        for p in part:
-            p["y"] = -10 if p["y"] > h else p["y"] + p["v"]
-            f.append(cv.Circle((p["x"] + math.sin(tk + p["f"])*18) % w, p["y"], p["r"], paint=ft.Paint(color="#CCFFFFFF")))
-    elif tid == "primavera":
-        sx, sy = w*0.85, h*0.15
-        f.append(cv.Circle(sx, sy, 36, paint=ft.Paint(color="#FDD835")))
-        for i in range(12):
-            a = tk*0.4 + i*(math.pi/6)
-            f.append(cv.Line(sx + math.cos(a)*44, sy + math.sin(a)*44, sx + math.cos(a)*62, sy + math.sin(a)*62, paint=ft.Paint(color="#FDD835", stroke_width=3)))
-        for n in nuv:
-            n["x"] = (n["x"] + n["v"]) % (w + 150); nx = n["x"] - 80
-            f.extend([cv.Circle(nx, n["y"], 22*n["s"], paint=ft.Paint(color="#CCFFFFFF")), cv.Circle(nx+20*n["s"], n["y"]-8*n["s"], 26*n["s"], paint=ft.Paint(color="#CCFFFFFF")), cv.Circle(nx+42*n["s"], n["y"], 20*n["s"], paint=ft.Paint(color="#CCFFFFFF"))])
-        f.extend([cv.Oval(-120, h-150, w*0.8, 260, paint=ft.Paint(color="#81C784")), cv.Oval(w*0.35, h-130, w*0.8, 240, paint=ft.Paint(color="#A5D6A7"))])
-        for p in part:
-            p["y"] = -10 if p["y"] > h else p["y"] + p["v"]*0.8
-            f.append(cv.Oval((p["x"] + math.sin(tk*1.5 + p["f"])*25) % w, p["y"], p["r"]*2.2, p["r"]*1.2, paint=ft.Paint(color="#F48FB1")))
-    elif tid == "estate":
-        f.extend([cv.Circle(w*0.5, h*0.22, 52, paint=ft.Paint(color="#FFCA28")), cv.Circle(w*0.5, h*0.22, 72, paint=ft.Paint(color="#30FFCA28"))])
-        for st, col in enumerate(["#0288D1", "#039BE5", "#29B6F6"]):
-            by = h - 140 + st*35
-            pts = [cv.Path.MoveTo(0, h), cv.Path.LineTo(0, by)] + [cv.Path.LineTo(xs, by + math.sin(xs*0.015 + tk*(1.2 + st*0.3) + st)*12) for xs in range(0, int(w)+40, 40)] + [cv.Path.LineTo(w, h), cv.Path.Close()]
-            f.append(cv.Path(pts, paint=ft.Paint(color=col)))
-    elif tid == "autunno":
-        f.append(cv.Circle(w*0.2, h*0.18, 46, paint=ft.Paint(color="#FFE082")))
-        for i in range(3):
-            bx, by, ala = (tk*60 + i*280) % (w + 100) - 50, 90 + i*45 + math.sin(tk*2 + i)*15, math.sin(tk*8 + i)*12
-            f.append(cv.Path([cv.Path.MoveTo(bx-18, by+ala), cv.Path.LineTo(bx, by), cv.Path.LineTo(bx+18, by+ala)], paint=ft.Paint(color="#1A1A1A", stroke_width=3, style=ft.PaintingStyle.STROKE)))
-        f.append(cv.Oval(-100, h-130, w*1.3, 220, paint=ft.Paint(color="#3E2723")))
-        for idx, p in enumerate(part):
-            p["y"] = -10 if p["y"] > h else p["y"] + p["v"]
-            f.append(cv.Oval((p["x"] + math.cos(tk + p["f"])*30) % w, p["y"], p["r"]*2.4, p["r"]*1.4, paint=ft.Paint(color="#FF7043" if idx % 2 == 0 else "#FFA726")))
-    else:
-        for p in part:
-            al = int(120 + 120*math.sin(tk*2 + p["f"]))
-            f.append(cv.Circle(p["x"] % w, p["y"] % (h*0.7), p["r"]*0.7, paint=ft.Paint(color=f"#{al:02x}FFFFFF")))
-        pts = [cv.Path.MoveTo(0, h), cv.Path.LineTo(0, h-110)] + [cv.Path.LineTo(xs, (h-110) + math.sin(xs*0.01 + tk)*18) for xs in range(0, int(w)+50, 50)] + [cv.Path.LineTo(w, h), cv.Path.Close()]
-        f.append(cv.Path(pts, paint=ft.Paint(color="#25FFFFFF")))
-    return f
-def main(page: ft.Page):
-    page.title, page.theme_mode, page.padding = "Calendario & Obiettivi 2D", ft.ThemeMode.LIGHT, 0
-    adesso = datetime.now()
-    stato = {"anno": adesso.year, "mese": adesso.month, "data_sel": adesso.strftime("%Y-%m-%d"), "dati": {}, "tema": ottieni_tema(adesso.month, adesso.day)}
-    if os.path.exists(FILE_SALVATAGGIO):
-        try:
-            with open(FILE_SALVATAGGIO, "r", encoding="utf-8") as f: stato["dati"] = json.load(f)
-        except Exception: pass
+  <div id="pannello">
+    <div class="pannello-top">
+      <div id="tit-sel"></div>
+      <select id="liv-dd">
+        <option value="Giorno">Giorno</option>
+        <option value="Settimana">Settimana</option>
+        <option value="Mese">Mese</option>
+        <option value="Anno">Anno</option>
+      </select>
+    </div>
+    <div class="input-row">
+      <input type="text" id="campo-ob" placeholder="Nuovo obiettivo...">
+      <button id="btn-add" title="Aggiungi">+</button>
+    </div>
+    <div id="div-ob"></div>
+    <div id="lista-ob"></div>
+  </div>
+</div>
 
-    def salva():
-        with open(FILE_SALVATAGGIO, "w", encoding="utf-8") as f: json.dump(stato["dati"], f, ensure_ascii=False, indent=4)
+<script>
+const GIORNI_BREVI = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
+const GIORNI_ESTESI = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"];
+const MESI_ANNO = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
+const STORAGE_KEY = "obiettivi_calendario_2d";
 
-    part = [{"x": random.uniform(0, 1200), "y": random.uniform(0, 800), "r": random.uniform(2, 6), "v": random.uniform(1.0, 2.5), "f": random.uniform(0, 6.28)} for _ in range(35)]
-    nuv = [{"x": random.uniform(0, 1000), "y": random.uniform(40, 180), "s": random.uniform(0.7, 1.3), "v": random.uniform(0.3, 0.7)} for _ in range(4)]
-    tela = cv.Canvas(expand=True)
-    sfondo = ft.Container(expand=True, gradient=ft.LinearGradient(begin=ft.Alignment.TOP_CENTER, end=ft.Alignment.BOTTOM_CENTER, colors=stato["tema"]["grad"]), content=tela)
+function ottieniTema(m, g = 15) {
+  if (m === 12 || (m === 1 && g <= 6)) {
+    return { id: "natale", nome: "❄️ Atmosfera Natalizia & Feste", g1: "#0D1B2A", g2: "#1B263B", g3: "#415A77", card: "rgba(255,255,255,0.90)", acc: "#B71C1C", oggi: "#FFCDD2", bordo: "#E57373", tcol: "#FFFFFF", font: "Georgia, serif", cors: true, sp: "2px", ns: 16, omb: "rgba(0,0,0,0.45)", mai: false };
+  }
+  if (m === 3 || m === 4) {
+    return { id: "primavera", nome: "🌷 Primavera & Pasqua", g1: "#81D4FA", g2: "#B3E5FC", g3: "#E8F5E9", card: "rgba(255,255,255,0.90)", acc: "#2E7D32", oggi: "#DCEDC8", bordo: "#81C784", tcol: "#1B5E20", font: "'Trebuchet MS', sans-serif", cors: false, sp: "1.2px", ns: 15, omb: "rgba(46,125,50,0.25)", mai: false };
+  }
+  if (m === 6 || m === 7 || m === 8) {
+    return { id: "estate", nome: "☀️ Estate & Vacanze", g1: "#29B6F6", g2: "#81D4FA", g3: "#FFF59D", card: "rgba(255,255,255,0.90)", acc: "#E65100", oggi: "#FFF9C4", bordo: "#FFB74D", tcol: "#BF360C", font: "'Arial Black', sans-serif", cors: false, sp: "1.5px", ns: 16, omb: "rgba(239,108,0,0.3)", mai: true };
+  }
+  if (m === 10 || m === 11) {
+    return { id: "autunno", nome: "🎃 Autunno & Halloween", g1: "#2C1654", g2: "#6A1B9A", g3: "#E65100", card: "rgba(255,255,255,0.90)", acc: "#D84315", oggi: "#FFE0B2", bordo: "#FF8A65", tcol: "#FFE082", font: "'Courier New', monospace", cors: false, sp: "2.5px", ns: 16, omb: "rgba(0,0,0,0.45)", mai: true };
+  }
+  return { id: "std", nome: "📅 Pianificazione Annuale", g1: "#1A237E", g2: "#283593", g3: "#3949AB", card: "rgba(255,255,255,0.90)", acc: "#1565C0", oggi: "#BBDEFB", bordo: "#64B5F6", tcol: "#FFFFFF", font: "'Segoe UI', sans-serif", cors: false, sp: "0.5px", ns: 14, omb: "rgba(0,0,0,0.3)", mai: false };
+}
 
-    async def anim_2d():
-        tk = 0.0
-        while True:
-            tk += 0.05
-            tela.shapes = scena_2d(stato["tema"]["id"], page.width or 1000, page.height or 750, tk, part, nuv)
-            try: tela.update()
-            except Exception: pass
-            await asyncio.sleep(0.05)
+function pad2(n) { return String(n).padStart(2, "0"); }
+function formatData(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+function parseData(s) { const p = s.split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); }
 
-    t0 = stato["tema"]
-    ora_live = ft.Text(adesso.strftime("%H:%M:%S"), style=stile(t0, 11, True))
-    async def agg_ora():
-        while True:
-            ora_live.value = datetime.now().strftime("%H:%M:%S")
-            try: ora_live.update()
-            except Exception: pass
-            await asyncio.sleep(1)
+function getISOWeekInfo(date) {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+  return { isoYear: d.getUTCFullYear(), isoWeek: weekNo };
+}
 
-    griglia, lista_ob = ft.Column(spacing=6), ft.Column(spacing=8)
-    tit_tema = ft.Text(t0["nome"].upper() if t0["mai"] else t0["nome"], style=stile(t0, 20, True, t0["tcol"], True))
-    tit_sel = ft.Text(style=stile(t0, 16, True, omb=True))
-    tit_anno = ft.Text(str(stato["anno"]), style=stile(t0, 24, True, t0["tcol"], True))
-    btn_sx = ft.IconButton(icon=ft.Icons.CHEVRON_LEFT, icon_color=t0["tcol"])
-    btn_dx = ft.IconButton(icon=ft.Icons.CHEVRON_RIGHT, icon_color=t0["tcol"])
-    btn_add = ft.IconButton(icon=ft.Icons.ADD_CIRCLE, icon_color=t0["acc"], icon_size=32)
-    div_ob = ft.Divider(height=1, color=t0["bordo"])
-    barra_mesi = ft.Row(wrap=True, spacing=4, alignment=ft.MainAxisAlignment.CENTER)
-    campo_ob = ft.TextField(hint_text="Nuovo obiettivo...", expand=True, bgcolor=ft.Colors.WHITE, border_radius=8)
-    liv_dd = ft.Dropdown(width=130, value="Giorno", options=[ft.dropdown.Option(x) for x in ["Giorno", "Settimana", "Mese", "Anno"]])
-    pannello = ft.Container(bgcolor=t0["card"], border=ft.Border.all(1, t0["bordo"]), border_radius=12, padding=15, content=ft.Column(spacing=10, controls=[ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[tit_sel, liv_dd]), ft.Row(controls=[campo_ob, btn_add]), div_ob, lista_ob]))
+const adessoInit = new Date();
+let datiSalvati = {};
+try {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) datiSalvati = JSON.parse(raw);
+} catch (e) {}
 
-    def agg_tema():
-        g_rif = adesso.day if (stato["mese"] == adesso.month and stato["anno"] == adesso.year) else 15
-        tm = ottieni_tema(stato["mese"], g_rif)
-        stato["tema"] = tm
-        sfondo.gradient.colors = tm["grad"]
-        tit_tema.value, tit_tema.style = (tm["nome"].upper() if tm["mai"] else tm["nome"]), stile(tm, 20, True, tm["tcol"], True)
-        tit_anno.style, tit_sel.style, ora_live.style = stile(tm, 24, True, tm["tcol"], True), stile(tm, 16, True, omb=True), stile(tm, 11, True)
-        btn_sx.icon_color = btn_dx.icon_color = tm["tcol"]
-        btn_add.icon_color, div_ob.color, pannello.bgcolor, pannello.border = tm["acc"], tm["bordo"], tm["card"], ft.Border.all(1, tm["bordo"])
+const stato = {
+  anno: adessoInit.getFullYear(),
+  mese: adessoInit.getMonth() + 1,
+  data_sel: formatData(adessoInit),
+  dati: datiSalvati,
+  tema: ottieniTema(adessoInit.getMonth() + 1, adessoInit.getDate())
+};
 
-    def chiave():
-        dt, liv = datetime.strptime(stato["data_sel"], "%Y-%m-%d"), liv_dd.value
-        if liv == "Giorno": return f"G_{stato['data_sel']}"
-        if liv == "Settimana": return f"S_{dt.isocalendar()[0]}_W{dt.isocalendar()[1]}"
-        if liv == "Mese": return f"M_{dt.year}_{dt.month:02d}"
-        return f"A_{dt.year}"
+function salva() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stato.dati)); } catch (e) {}
+}
 
-    def agg_pannello():
-        tm, dt, liv = stato["tema"], datetime.strptime(stato["data_sel"], "%Y-%m-%d"), liv_dd.value
-        if liv == "Giorno": txt = f"📌 {GIORNI_ESTESI[dt.weekday()]} {dt.day} {MESI_ANNO[dt.month-1]} {dt.year}"
-        elif liv == "Settimana": txt = f"📆 Settimana {dt.isocalendar()[1]} ({dt.year})"
-        elif liv == "Mese": txt = f"🗓️ Mese {dt.month:02d} — {MESI_ANNO[dt.month-1]} {dt.year}"
-        else: txt = f"🏆 Traguardi Anno {dt.year}"
-        tit_sel.value, tit_sel.style = (txt.upper() if tm["mai"] else txt), stile(tm, 16, True, omb=True)
-        ch = chiave()
-        elenco = stato["dati"].get(ch, [])
-        lista_ob.controls.clear()
-        if not elenco: lista_ob.controls.append(ft.Text("Nessun obiettivo qui.", italic=True, color=ft.Colors.GREY_600))
-        for idx, item in enumerate(elenco):
-            def spunta(e, i=idx):
-                stato["dati"][ch][i]["completato"] = e.control.value; salva(); disegna_griglia(); page.update()
-            def elimina(e, i=idx):
-                stato["dati"][ch].pop(i); salva(); agg_pannello(); disegna_griglia(); page.update()
-            lista_ob.controls.append(ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Checkbox(label=item["testo"], value=item["completato"], expand=True, on_change=spunta), ft.IconButton(icon=ft.Icons.DELETE_OUTLINE, icon_color=ft.Colors.RED_400, on_click=elimina)]))
+const elSfondo = document.getElementById("sfondo");
+const tela = document.getElementById("tela");
+const ctx = tela.getContext("2d");
+const titTema = document.getElementById("tit-tema");
+const titAnno = document.getElementById("tit-anno");
+const btnSx = document.getElementById("btn-sx");
+const btnDx = document.getElementById("btn-dx");
+const barraMesi = document.getElementById("barra-mesi");
+const giorniHeader = document.getElementById("giorni-header");
+const griglia = document.getElementById("griglia");
+const pannello = document.getElementById("pannello");
+const titSel = document.getElementById("tit-sel");
+const livDd = document.getElementById("liv-dd");
+const campoOb = document.getElementById("campo-ob");
+const btnAdd = document.getElementById("btn-add");
+const divOb = document.getElementById("div-ob");
+const listaOb = document.getElementById("lista-ob");
 
-    def aggiungi(e):
-        if not campo_ob.value.strip(): return
-        stato["dati"].setdefault(chiave(), []).append({"testo": campo_ob.value.strip(), "completato": False})
-        campo_ob.value = ""; salva(); agg_pannello(); disegna_griglia(); page.update()
+function applicaStileTesto(el, tm, sz, col, omb = false) {
+  el.style.fontFamily = tm.font;
+  el.style.fontSize = sz + "px";
+  el.style.fontStyle = tm.cors ? "italic" : "normal";
+  el.style.letterSpacing = tm.sp;
+  el.style.color = col || tm.acc;
+  
+}
 
-    campo_ob.on_submit = btn_add.on_click = aggiungi
-    liv_dd.on_change = lambda e: (agg_pannello(), page.update())
+function aggTema() {
+  const oggi = new Date();
+  const gRif = (stato.mese === oggi.getMonth() + 1 && stato.anno === oggi.getFullYear()) ? oggi.getDate() : 15;
+  const tm = ottieniTema(stato.mese, gRif);
+  stato.tema = tm
+  elSfondo.style.background = "linear-gradient(to bottom, " + tm.g1 + ", " + tm.g2 + ", " + tm.g3 + ")";
+  titTema.textContent = tm.mai ? tm.nome.toUpperCase() : tm.nome;
+  applicaStileTesto(titTema, tm, 19, tm.tcol, true);
+  titAnno.textContent = String(stato.anno);
+  applicaStileTesto(titAnno, tm, 24, tm.tcol, true);
+  btnSx.style.color = tm.tcol;
+  btnDx.style.color = tm.tcol;
+  btnAdd.style.backgroundColor = tm.acc;
+  divOb.style.backgroundColor = tm.bordo;
+  pannello.style.backgroundColor = tm.card;
+  pannello.style.border = "1px solid " + tm.bordo;
+}
 
-    def cambia_anno(d):
-        stato["anno"] += d; tit_anno.value = str(stato["anno"]); stato["data_sel"] = f"{stato['anno']}-{stato['mese']:02d}-01"
-        agg_tema(); disegna_mesi(); disegna_griglia(); agg_pannello(); page.update()
+function chiave() {
+  const dt = parseData(stato.data_sel);
+  const liv = livDd.value;
+  if (liv === "Giorno") return "G_" + stato.data_sel;
+  if (liv === "Settimana") {
+    const info = getISOWeekInfo(dt);
+    return "S_" + info.isoYear + "_W" + pad2(info.isoWeek);
+  }
+  if (liv === "Mese") return "M_" + dt.getFullYear() + "_" + pad2(dt.getMonth() + 1);
+  return "A_" + dt.getFullYear();
+}
 
-    btn_sx.on_click, btn_dx.on_click = lambda e: cambia_anno(-1), lambda e: cambia_anno(1)
+function getLista(ch) {
+  if (!Array.isArray(stato.dati[ch])) {
+    stato.dati[ch] = new Array();
+  }
+  return stato.dati[ch];
+}
 
-    def disegna_mesi():
-        tm = stato["tema"]; barra_mesi.controls.clear()
-        for idx, mn in enumerate(MESI_ANNO, start=1):
-            att = (idx == stato["mese"])
-            et = f"{idx:02d} {mn[:3].upper() if tm['mai'] else mn[:3]}"
-            def click_m(e, m=idx):
-                stato["mese"] = m; stato["data_sel"] = f"{stato['anno']}-{m:02d}-01"
-                agg_tema(); disegna_mesi(); disegna_griglia(); agg_pannello(); page.update()
-            barra_mesi.controls.append(ft.Container(content=ft.Text(et, style=stile(tm, 12, att, ft.Colors.WHITE if att else tm["acc"])), bgcolor=tm["acc"] if att else tm["card"], border=ft.Border.all(1, tm["bordo"]), border_radius=6, padding=ft.Padding.symmetric(horizontal=8, vertical=4), on_click=click_m))
+function aggPannello() {
+  const tm = stato.tema;
+  const dt = parseData(stato.data_sel);
+  const liv = livDd.value;
+  const weekdayIdx = (dt.getDay() + 6) % 7;
+  let txt = "";
+  if (liv === "Giorno") txt = "📌 " + GIORNI_ESTESI[weekdayIdx] + " " + dt.getDate() + " " + MESI_ANNO[dt.getMonth()] + " " + dt.getFullYear();
+  else if (liv === "Settimana") {
+    const info = getISOWeekInfo(dt);
+    txt = "📅 Settimana " + info.isoWeek + " (" + info.isoYear + ")";
+  }
+  else if (liv === "Mese") txt = "🗓️ Mese (" + pad2(dt.getMonth() + 1) + " - " + MESI_ANNO[dt.getMonth()] + ") " + dt.getFullYear();
+  else txt = "🏆 Traguardi Anno " + dt.getFullYear();
 
-    def disegna_griglia():
-        tm = stato["tema"]; griglia.controls.clear()
-        griglia.controls.append(ft.Row(spacing=6, controls=[ft.Container(expand=True, alignment=ft.Alignment.CENTER, content=ft.Text(g.upper() if tm["mai"] else g, style=stile(tm, 12, True, tm["tcol"], True))) for g in GIORNI_BREVI]))
-        oggi_s = datetime.now().strftime("%Y-%m-%d")
-        for sett in calendar.monthcalendar(stato["anno"], stato["mese"]):
-            riga = ft.Row(spacing=6)
-            for gn in sett:
-                if gn == 0: riga.controls.append(ft.Container(expand=True, height=68, bgcolor=ft.Colors.WHITE_30, border_radius=8))
-                else:
-                    ds = f"{stato['anno']}-{stato['mese']:02d}-{gn:02d}"
-                    is_o, is_s, nob = (ds == oggi_s), (ds == stato["data_sel"]), len(stato["dati"].get(f"G_{ds}", []))
-                    def click_g(e, d=ds):
-                        stato["data_sel"] = d; liv_dd.value = "Giorno"; disegna_griglia(); agg_pannello(); page.update()
-                    cont = [ft.Text(str(gn), style=stile(tm, tm["ns"], True, tm["acc"] if is_o else ft.Colors.BLACK_87, is_o))]
-                    if is_o: cont.append(ora_live)
-                    elif nob > 0: cont.append(ft.Text(f"• {nob} ob.", style=stile(tm, 10, False)))
-                    riga.controls.append(ft.Container(expand=True, height=68, bgcolor=tm["oggi"] if is_o else tm["card"], border=ft.Border.all(2.5 if is_s else 1, tm["acc"] if is_s else tm["bordo"]), border_radius=8, padding=4, alignment=ft.Alignment.CENTER, on_click=click_g, content=ft.Column(spacing=2, alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER, controls=cont)))
-            griglia.controls.append(riga)
+  titSel.textContent = tm.mai ? txt.toUpperCase() : txt;
+  applicaStileTesto(titSel, tm, 15, tm.acc, false);
 
-    header = ft.Column(horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=8, controls=[tit_tema, ft.Row(alignment=ft.MainAxisAlignment.CENTER, controls=[btn_sx, tit_anno, btn_dx]), barra_mesi])
-    corpo = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, controls=[ft.Container(padding=15, content=ft.Column(controls=[header, ft.Divider(height=10, color=ft.Colors.TRANSPARENT), griglia, ft.Divider(height=10, color=ft.Colors.TRANSPARENT), pannello]))])
+  const ch = chiave();
+  const lista = getLista(ch);
+  listaOb.innerHTML = "";
+  if (lista.length === 0) {
+    const vuoto = document.createElement("div");
+    vuoto.className = "vuoto-msg";
+    vuoto.textContent = "Nessun obiettivo inserito.";
+    listaOb.appendChild(vuoto);
+    return;
+  }
 
-    disegna_mesi(); disegna_griglia(); agg_pannello()
-    page.add(ft.Stack(expand=True, controls=[sfondo, corpo]))
-    page.run_task(agg_ora); page.run_task(anim_2d)
+  lista.forEach((item, idx) => {
+    const row = document.createElement("div");
+    row.className = "item-ob" + (item.completato ? " fatto" : "");
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = !!item.completato;
+    cb.addEventListener("change", () => {
+      item.completato = cb.checked;
+      salva(); aggPannello(); disegnaGriglia();
+    });
+    const span = document.createElement("span");
+    span.textContent = item.testo;
+    const del = document.createElement("button");
+    del.className = "btn-del";
+    del.textContent = "🗑️";
+    del.title = "Elimina";
+    del.addEventListener("click", () => {
+      lista.splice(idx, 1);
+      salva(); aggPannello(); disegnaGriglia();
+    });
+    row.append(cb, span, del);
+    listaOb.appendChild(row);
+  });
+}
 
-ft.run(main)
+function aggiungi() {
+  const val = campoOb.value.trim();
+  if (!val) return;
+  const ch = chiave();
+  getLista(ch).push({ testo: val, completato: false });
+  campoOb.value = "";
+  salva(); aggPannello(); disegnaGriglia();
+}
+
+function cambiaAnno(d) {
+  stato.anno += d;
+  stato.data_sel = stato.anno + "-" + pad2(stato.mese) + "-01";
+  aggTema(); disegnaMesi(); disegnaGriglia(); aggPannello();
+}
+
+function disegnaMesi() {
+  const tm = stato.tema;
+  barraMesi.innerHTML = "";
+  MESI_ANNO.forEach((mn, i) => {
+    const idx = i + 1;
+    const att = (idx === stato.mese);
+    const btn = document.createElement("div");
+    btn.className = "btn-mese";
+    const abbr = mn.slice(0, 3);
+    btn.textContent = pad2(idx) + " " + (tm.mai ? abbr.toUpperCase() : abbr);
+    btn.style.fontFamily = tm.font;
+    btn.style.color = att ? "#FFFFFF" : tm.acc;
+    btn.style.backgroundColor = att ? tm.acc : tm.card;
+    btn.style.border = "1px solid " + tm.bordo;
+    btn.addEventListener("click", () => {
+      stato.mese = idx;
+      stato.data_sel = stato.anno + "-" + pad2(idx) + "-01";
+      aggTema(); disegnaMesi(); disegnaGriglia(); aggPannello();
+    });
+    barraMesi.appendChild(btn);
+  });
+}
+
+function disegnaGriglia() {
+  const tm = stato.tema;
+  giorniHeader.innerHTML = "";
+  GIORNI_BREVI.forEach(g => {
+    const d = document.createElement("div");
+    d.textContent = tm.mai ? g.toUpperCase() : g;
+    applicaStileTesto(d, tm, 12, tm.tcol, true);
+    giorniHeader.appendChild(d);
+  });
+
+  griglia.innerHTML = "";
+  const primoGiorno = new Date(stato.anno, stato.mese - 1, 1);
+  const startOffset = (primoGiorno.getDay() + 6) % 7;
+  const giorniNelMese = new Date(stato.anno, stato.mese, 0).getDate();
+  const oggiStr = formatData(new Date());
+
+  for (let i = 0; i < startOffset; i++) {
+    const v = document.createElement("div");
+    v.className = "cella-vuota";
+    griglia.appendChild(v);
+  }
+
+  for (let gn = 1; gn <= giorniNelMese; gn++) {
+    const ds = stato.anno + "-" + pad2(stato.mese) + "-" + pad2(gn);
+    const isO = (ds === oggiStr);
+    const isS = (ds === stato.data_sel);
+    const listaG = stato.dati["G_" + ds];
+    const nob = Array.isArray(listaG) ? listaG.length : 0;
+
+    const cella = document.createElement("div");
+    cella.className = "cella-giorno";
+    cella.style.backgroundColor = isO ? tm.oggi : tm.card;
+    cella.style.border = isS ? "2.5px solid " + tm.acc : "1px solid " + tm.bordo;
+
+    const num = document.createElement("div");
+    num.textContent = String(gn);
+    applicaStileTesto(num, tm, tm.ns, isO ? tm.acc : "rgba(0,0,0,0.87)", false);
+    num.style.fontWeight = "bold";
+    cella.appendChild(num);
+
+    if (isO) {
+      const ora = document.createElement("div");
+      ora.className = "ora-live";
+      ora.id = "ora-live-span";
+      const now = new Date();
+      ora.textContent = pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ":" + pad2(now.getSeconds());
+      applicaStileTesto(ora, tm, 10, tm.acc, false);
+      ora.style.fontWeight = "bold";
+      cella.appendChild(ora);
+    } else if (nob > 0) {
+      const badge = document.createElement("div");
+      badge.className = "badge-ob";
+      badge.textContent = "(" + nob + " ob)";
+      applicaStileTesto(badge, tm, 10, tm.acc, false);
+      cella.appendChild(badge);
+    }
+
+    cella.addEventListener("click", () => {
+      stato.data_sel = ds;
+      livDd.value = "Giorno";
+      disegnaGriglia(); aggPannello();
+    });
+    griglia.appendChild(cella);
+  }
+}
+
+setInterval(() => {
+  const el = document.getElementById("ora-live-span");
+  if (el) {
+    const now = new Date();
+    el.textContent = pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ":" + pad2(now.getSeconds());
+  }
+}, 1000);
+
+const part = Array.from({ length: 35 }, () => ({
+  x: Math.random() * 1200, y: Math.random() * 800,
+  r: 2 + Math.random() * 4, v: 1.0 + Math.random() * 1.5, f: Math.random() * 6.28
+}));
+const nuv = Array.from({ length: 4 }, () => ({
+  x: Math.random() * 1000, y: 40 + Math.random() * 140,
+  s: 0.7 + Math.random() * 0.6, v: 0.3 + Math.random() * 0.4
+}));
+
+function resizeCanvas() {
+  tela.width = window.innerWidth;
+  tela.height = window.innerHeight;
+}
+window.addEventListener("resize", resizeCanvas);
+resizeCanvas();
+
+function albero2D(x, y, s) {
+  ctx.fillStyle = "#5D4037";
+  ctx.fillRect(x - 6 * s, y, 12 * s, 18 * s);
+  for (let i = 0; i < 3; i++) {
+    const w = (45 - i * 10) * s, h = 30 * s, ty = y - (i + 1) * 20 * s;
+    ctx.beginPath();
+    ctx.moveTo(x, ty - h);
+    ctx.lineTo(x - w, ty);
+    ctx.lineTo(x + w, ty);
+    ctx.closePath();
+    ctx.fillStyle = (i % 2 === 0) ? "#1B5E20" : "#2E7D32";
+    ctx.fill();
+  }
+}
+
+function drawOval(x, y, w, h, color) {
+  ctx.beginPath();
+  ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+let tk = 0.0;
+function loop2D() {
+  tk += 0.05;
+  const w = tela.width, h = tela.height;
+  const tid = stato.tema.id;
+  ctx.clearRect(0, 0, w, h);
+
+  if (tid === "natale") {
+    ctx.beginPath(); ctx.arc(w * 0.82, h * 0.16, 42, 0, Math.PI * 2); ctx.fillStyle = "#FFF9C4"; ctx.fill();
+    ctx.beginPath(); ctx.arc(w * 0.82, h * 0.16, 56, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,249,196,0.15)"; ctx.fill();
+    drawOval(-100, h - 140, w * 0.7, 240, "#ECEFF1");
+    drawOval(w * 0.4, h - 160, w * 0.75, 260, "#FFFFFF");
+    albero2D(w * 0.15, h - 110, 1.2);
+    albero2D(w * 0.85, h - 125, 1.5);
+    part.forEach(p => {
+      p.y = p.y > h ? -10 : p.y + p.v;
+      const px = ((p.x + Math.sin(tk + p.f) * 18) % w + w) % w;
+      ctx.beginPath(); ctx.arc(px, p.y, p.r, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,255,255,0.8)"; ctx.fill();
+    });
+  } else if (tid === "primavera") {
+    const sx = w * 0.85, sy = h * 0.15;
+    ctx.beginPath(); ctx.arc(sx, sy, 36, 0, Math.PI * 2); ctx.fillStyle = "#FDD835"; ctx.fill();
+    ctx.strokeStyle = "#FDD835"; ctx.lineWidth = 3;
+    for (let i = 0; i < 12; i++) {
+      const a = tk * 0.4 + i * (Math.PI / 6);
+      ctx.beginPath();
+      ctx.moveTo(sx + Math.cos(a) * 44, sy + Math.sin(a) * 44);
+      ctx.lineTo(sx + Math.cos(a) * 62, sy + Math.sin(a) * 62);
+      ctx.stroke();
+    }
+    nuv.forEach(n => {
+      n.x = (n.x + n.v) % (w + 150);
+      const nx = n.x - 80;
+      ctx.fillStyle = "rgba(255,255,255,0.8)";
+      ctx.beginPath(); ctx.arc(nx, n.y, 22 * n.s, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(nx + 20 * n.s, n.y - 8 * n.s, 26 * n.s, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(nx + 42 * n.s, n.y, 20 * n.s, 0, Math.PI * 2); ctx.fill();
+    });
+    drawOval(-120, h - 150, w * 0.8, 260, "#81C784");
+    drawOval(w * 0.35, h - 130, w * 0.8, 240, "#A5D6A7");
+    part.forEach(p => {
+      p.y = p.y > h ? -10 : p.y + p.v * 0.8;
+      const px = ((p.x + Math.sin(tk * 1.5 + p.f) * 25) % w + w) % w;
+      drawOval(px, p.y, p.r * 2.2, p.r * 1.2, "#F48FB1");
+    });
+  } else if (tid === "estate") {
+    ctx.beginPath(); ctx.arc(w * 0.5, h * 0.22, 52, 0, Math.PI * 2); ctx.fillStyle = "#FFCA28"; ctx.fill();
+    ctx.beginPath(); ctx.arc(w * 0.5, h * 0.22, 72, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,202,40,0.2)"; ctx.fill();
+    ["#0288D1", "#039BE5", "#29B6F6"].forEach((col, st) => {
+      const by = h - 140 + st * 35;
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      ctx.lineTo(0, by);
+      for (let xs = 0; xs <= w + 40; xs += 40) {
+        ctx.lineTo(xs, by + Math.sin(xs * 0.015 + tk * (1.2 + st * 0.3) + st) * 12);
+      }
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fillStyle = col;
+      ctx.fill();
+    });
+  } else if (tid === "autunno") {
+    ctx.beginPath(); ctx.arc(w * 0.2, h * 0.18, 46, 0, Math.PI * 2); ctx.fillStyle = "#FFE082"; ctx.fill();
+    ctx.strokeStyle = "#1A1A1A"; ctx.lineWidth = 3;
+    for (let i = 0; i < 3; i++) {
+      const bx = ((tk * 60 + i * 280) % (w + 100)) - 50;
+      const by = 90 + i * 45 + Math.sin(tk * 2 + i) * 15;
+      const ala = Math.sin(tk * 8 + i) * 12;
+      ctx.beginPath();
+      ctx.moveTo(bx - 18, by + ala);
+      ctx.lineTo(bx, by);
+      ctx.lineTo(bx + 18, by + ala);
+      ctx.stroke();
+    }
+    drawOval(-100, h - 130, w * 1.3, 220, "#3E2723");
+    part.forEach((p, idx) => {
+      p.y = p.y > h ? -10 : p.y + p.v;
+      const px = ((p.x + Math.cos(tk + p.f) * 30) % w + w) % w;
+      drawOval(px, p.y, p.r * 2.4, p.r * 1.4, idx % 2 === 0 ? "#FF7043" : "#FFA726");
+    });
+  } else {
+    part.forEach(p => {
+      const al = (120 + 120 * Math.sin(tk * 2 + p.f)) / 255;
+      ctx.beginPath();
+      ctx.arc(p.x % w, p.y % (h * 0.7), p.r * 0.7, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255," + al.toFixed(2) + ")";
+      ctx.fill();
+    });
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    ctx.lineTo(0, h - 110);
+    for (let xs = 0; xs <= w + 50; xs += 50) {
+      ctx.lineTo(xs, (h - 110) + Math.sin(xs * 0.01 + tk) * 18);
+    }
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(255,255,255,0.15)";
+    ctx.fill();
+  }
+  requestAnimationFrame(loop2D);
+}
+
+btnSx.addEventListener("click", () => cambiaAnno(-1));
+btnDx.addEventListener("click", () => cambiaAnno(1));
+btnAdd.addEventListener("click", aggiungi);
+campoOb.addEventListener("keydown", e => { if (e.key === "Enter") aggiungi(); });
+livDd.addEventListener("change", aggPannello);
+
+aggTema();
+disegnaMesi();
+disegnaGriglia();
+aggPannello();
+requestAnimationFrame(loop2D);
+</script>
+</body>
+</html>
