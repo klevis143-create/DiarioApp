@@ -6,7 +6,158 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DiarioApp">
-<meta name="theme-color" content="#1A237E">
+<meta id="meta-theme" name="theme-color" content="#1A237E">
+<title>DiarioApp</title>
+<link id="app-icon" rel="icon" type="image/png">
+<link id="apple-icon" rel="apple-touch-icon">
+<link id="app-manifest" rel="manifest">
+<script>
+(function() {
+  const oggi = new Date();
+  const m = oggi.getMonth() + 1;
+  const g = oggi.getDate();
+
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext("2d");
+
+  let bg1 = "#1A237E", bg2 = "#3949AB";
+
+  if (m === 12 || (m === 1 && g <= 6)) {
+    // NATALE: Notte stellata + Albero di Natale
+    bg1 = "#0D1B2A"; bg2 = "#415A77";
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0, bg1); grad.addColorStop(1, bg2);
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.roundRect(0, 0, 512, 512, 110); ctx.fill();
+
+    // Neve a terra
+    ctx.fillStyle = "#FFFFFF";
+    ctx.beginPath(); ctx.ellipse(256, 475, 290, 90, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Tronco
+    ctx.fillStyle = "#5D4037";
+    ctx.fillRect(232, 365, 48, 65);
+
+    // Chioma albero
+    const livelli = [[256, 110, 110, 120, "#1B5E20"], [256, 175, 145, 130, "#2E7D32"], [256, 245, 175, 135, "#1B5E20"]];
+    livelli.forEach(l => {
+      ctx.beginPath(); ctx.moveTo(l[0], l[1]); ctx.lineTo(l[0] - l[2], l[1] + l[3]); ctx.lineTo(l[0] + l[2], l[1] + l[3]); ctx.closePath();
+      ctx.fillStyle = l[4]; ctx.fill();
+    });
+
+    // Stella e palline
+    ctx.fillStyle = "#FFD54F";
+    ctx.beginPath(); ctx.arc(256, 102, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#E53935";
+    [[220, 230], [295, 260], [240, 325], [305, 340], [195, 345]].forEach(p => {
+      ctx.beginPath(); ctx.arc(p[0], p[1], 14, 0, Math.PI * 2); ctx.fill();
+    });
+
+  } else if (m === 3 || m === 4) {
+    // PRIMAVERA & PASQUA: Cielo azzurro + Fiore
+    bg1 = "#4FC3F7"; bg2 = "#E8F5E9";
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0, bg1); grad.addColorStop(1, bg2);
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.roundRect(0, 0, 512, 512, 110); ctx.fill();
+
+    // Stelo e foglie
+    ctx.strokeStyle = "#2E7D32"; ctx.lineWidth = 22; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(256, 250); ctx.lineTo(256, 440); ctx.stroke();
+    ctx.fillStyle = "#43A047";
+    ctx.beginPath(); ctx.ellipse(210, 365, 45, 22, -0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(302, 345, 45, 22, 0.5, 0, Math.PI * 2); ctx.fill();
+
+    // Petali rosa
+    ctx.fillStyle = "#F06292";
+    for (let i = 0; i < 6; i++) {
+      const a = i * (Math.PI / 3);
+      ctx.beginPath(); ctx.arc(256 + Math.cos(a) * 68, 210 + Math.sin(a) * 68, 48, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = "#FDD835";
+    ctx.beginPath(); ctx.arc(256, 210, 44, 0, Math.PI * 2); ctx.fill();
+
+  } else if (m === 6 || m === 7 || m === 8) {
+    // ESTATE: Sole dorato + Onde del mare
+    bg1 = "#29B6F6"; bg2 = "#FFF59D";
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0, bg1); grad.addColorStop(1, bg2);
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.roundRect(0, 0, 512, 512, 110); ctx.fill();
+
+    ctx.fillStyle = "rgba(255, 202, 40, 0.3)";
+    ctx.beginPath(); ctx.arc(256, 215, 130, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#FFCA28";
+    ctx.beginPath(); ctx.arc(256, 215, 92, 0, Math.PI * 2); ctx.fill();
+
+    // Onde
+    ctx.fillStyle = "#0288D1";
+    ctx.beginPath(); ctx.rect(0, 340, 512, 172); ctx.fill();
+    ctx.fillStyle = "#039BE5";
+    ctx.beginPath(); ctx.ellipse(150, 345, 190, 42, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(390, 355, 190, 42, 0, 0, Math.PI * 2); ctx.fill();
+
+  } else if (m === 10 || m === 11) {
+    // AUTUNNO & HALLOWEEN: Notte viola + Zucca
+    bg1 = "#2C1654"; bg2 = "#E65100";
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0, bg1); grad.addColorStop(1, bg2);
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.roundRect(0, 0, 512, 512, 110); ctx.fill();
+
+    // Picciolo
+    ctx.fillStyle = "#33691E";
+    ctx.beginPath(); ctx.roundRect(238, 120, 36, 55, 12); ctx.fill();
+
+    // Corpo zucca
+    ctx.fillStyle = "#EF6C00";
+    ctx.beginPath(); ctx.ellipse(180, 285, 75, 115, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(332, 285, 75, 115, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#FB8C00";
+    ctx.beginPath(); ctx.ellipse(256, 285, 85, 125, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Occhi luminosi
+    ctx.fillStyle = "#FFF59D";
+    ctx.beginPath(); ctx.moveTo(195, 255); ctx.lineTo(220, 225); ctx.lineTo(240, 255); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(272, 255); ctx.lineTo(292, 225); ctx.lineTo(317, 255); ctx.closePath(); ctx.fill();
+
+  } else {
+    // STANDARD: Calendario blu con spunta verde
+    const grad = ctx.createLinearGradient(0, 0, 512, 512);
+    grad.addColorStop(0, bg1); grad.addColorStop(1, bg2);
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.roundRect(0, 0, 512, 512, 110); ctx.fill();
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.beginPath(); ctx.roundRect(86, 110, 340, 310, 42); ctx.fill();
+    ctx.fillStyle = "#E53935";
+    ctx.beginPath(); ctx.roundRect(86, 110, 340, 88, [42, 42, 0, 0]); ctx.fill();
+    ctx.fillStyle = "#CFD8DC";
+    ctx.beginPath(); ctx.roundRect(156, 76, 28, 60, 14); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(328, 76, 28, 60, 14); ctx.fill();
+
+    ctx.strokeStyle = "#2E7D32"; ctx.lineWidth = 34; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.beginPath(); ctx.moveTo(185, 305); ctx.lineTo(238, 358); ctx.lineTo(340, 245); ctx.stroke();
+  }
+
+  const iconUrl = c.toDataURL("image/png");
+  document.getElementById("app-icon").href = iconUrl;
+  document.getElementById("apple-icon").href = iconUrl;
+  document.getElementById("meta-theme").content = bg1;
+
+  const manifest = {
+    name: "DiarioApp - Calendario & Obiettivi",
+    short_name: "DiarioApp",
+    start_url: "https://github.io",
+    display: "standalone",
+    background_color: bg1,
+    theme_color: bg1,
+    icons: [{ src: iconUrl, sizes: "512x512", type: "image/png", purpose: "any maskable" }]
+  };
+  document.getElementById("app-manifest").href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
+})();
+</script>
 <title>DiarioApp</title>
 <link id="app-icon" rel="icon" type="image/png">
 <link id="apple-icon" rel="apple-touch-icon">
