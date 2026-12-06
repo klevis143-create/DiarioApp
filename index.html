@@ -5,8 +5,45 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DiarioApp">
 <meta name="theme-color" content="#1A237E">
-<title>Calendario & Obiettivi 2D</title>
+<title>DiarioApp</title>
+<link id="app-icon" rel="icon" type="image/png">
+<link id="apple-icon" rel="apple-touch-icon">
+<link id="app-manifest" rel="manifest">
+<script>
+(function() {
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = 512;
+  const g = c.getContext("2d");
+  const grad = g.createLinearGradient(0, 0, 512, 512);
+  grad.addColorStop(0, "#1A237E"); grad.addColorStop(1, "#3949AB");
+  g.fillStyle = grad;
+  g.beginPath(); g.roundRect(0, 0, 512, 512, 110); g.fill();
+  g.fillStyle = "#FFFFFF";
+  g.beginPath(); g.roundRect(86, 110, 340, 310, 42); g.fill();
+  g.fillStyle = "#E53935";
+  g.beginPath(); g.roundRect(86, 110, 340, 88, [42, 42, 0, 0]); g.fill();
+  g.fillStyle = "#CFD8DC";
+  g.beginPath(); g.roundRect(156, 76, 28, 60, 14); g.fill();
+  g.beginPath(); g.roundRect(328, 76, 28, 60, 14); g.fill();
+  g.strokeStyle = "#2E7D32"; g.lineWidth = 34; g.lineCap = "round"; g.lineJoin = "round";
+  g.beginPath(); g.moveTo(185, 305); g.lineTo(238, 358); g.lineTo(340, 245); g.stroke();
+  const iconUrl = c.toDataURL("image/png");
+  document.getElementById("app-icon").href = iconUrl;
+  document.getElementById("apple-icon").href = iconUrl;
+  const manifest = {
+    name: "DiarioApp - Calendario & Obiettivi",
+    short_name: "DiarioApp",
+    start_url: "https://github.io",
+    display: "standalone",
+    background_color: "#1A237E",
+    theme_color: "#1A237E",
+    icons: [{ src: iconUrl, sizes: "512x512", type: "image/png", purpose: "any maskable" }]
+  };
+  document.getElementById("app-manifest").href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
+})();
+</script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body { width: 100%; height: 100%; overflow-x: hidden; font-family: 'Segoe UI', system-ui, sans-serif; }
